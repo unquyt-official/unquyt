@@ -1,5 +1,6 @@
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { PasswordInput } from "@/components/password-input";
 
 type Props = React.ComponentProps<typeof Input> & {
   label: string;
@@ -9,19 +10,37 @@ type Props = React.ComponentProps<typeof Input> & {
 };
 
 /** Label + input + validation message, wired for accessibility. */
-export function FormField({ label, name, errors, hint, ...inputProps }: Props) {
+export function FormField({
+  label,
+  name,
+  errors,
+  hint,
+  type,
+  ...inputProps
+}: Props) {
   const errorId = `${name}-error`;
   const hasError = Boolean(errors?.length);
   return (
     <div className="grid gap-1.5">
       <Label htmlFor={name}>{label}</Label>
-      <Input
-        id={name}
-        name={name}
-        aria-invalid={hasError || undefined}
-        aria-describedby={hasError ? errorId : undefined}
-        {...inputProps}
-      />
+      {type === "password" ? (
+        <PasswordInput
+          id={name}
+          name={name}
+          aria-invalid={hasError || undefined}
+          aria-describedby={hasError ? errorId : undefined}
+          {...inputProps}
+        />
+      ) : (
+        <Input
+          id={name}
+          name={name}
+          aria-invalid={hasError || undefined}
+          aria-describedby={hasError ? errorId : undefined}
+          type={type}
+          {...inputProps}
+        />
+      )}
       {hasError ? (
         <p id={errorId} className="text-destructive text-sm">
           {errors![0]}
