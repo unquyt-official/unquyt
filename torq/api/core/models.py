@@ -31,11 +31,24 @@ class AuthUser(Base):
     token_version = models.IntegerField(default=0, **C("tokenVersion"))
     last_login_at = models.DateTimeField(null=True, **C("lastLoginAt"))
     last_login_ip = models.TextField(null=True, **C("lastLoginIp"))
+    failed_logins = models.IntegerField(default=0, **C("failedLogins"))
+    locked_until = models.DateTimeField(null=True, **C("lockedUntil"))
     created_at = models.DateTimeField(default=utcnow, **C("createdAt"))
     updated_at = models.DateTimeField(default=utcnow, **C("updatedAt"))
 
     class Meta(Base.Meta):
         db_table = "AuthUser"
+
+
+class PasswordReset(Base):
+    user_id = models.UUIDField(**C("userId"))
+    token_hash = models.TextField(unique=True, **C("tokenHash"))
+    expires_at = models.DateTimeField(**C("expiresAt"))
+    used_at = models.DateTimeField(null=True, **C("usedAt"))
+    created_at = models.DateTimeField(default=utcnow, **C("createdAt"))
+
+    class Meta(Base.Meta):
+        db_table = "PasswordReset"
 
 
 class Gym(Base):

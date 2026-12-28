@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CheckCircle2, XCircle } from "lucide-react";
+import { CheckCircle2, QrCode, XCircle } from "lucide-react";
 
 import { buttonVariants } from "@/components/ui/button-variants";
 import { Card, CardContent } from "@/components/ui/card";
@@ -23,6 +23,20 @@ export default async function CheckInPage({
     g === me.gymId &&
     typeof t === "string" &&
     t === me.gym?.checkinToken;
+
+  if (!g && !t)
+    return (
+      <Card className="mx-auto mt-8 w-full max-w-md">
+        <CardContent className="grid justify-items-center gap-3 py-8 text-center">
+          <QrCode className="text-primary size-14" />
+          <h1 className="text-2xl">Check in at the gym</h1>
+          <p className="text-muted-foreground">
+            Scan the QR code at the front desk with your phone camera and tap
+            the link. Your visit is recorded and counts towards your streak.
+          </p>
+        </CardContent>
+      </Card>
+    );
 
   if (!valid)
     return (

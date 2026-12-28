@@ -33,6 +33,9 @@ urlpatterns = [
     path("v1/auth/me", auth.me),
     path("v1/auth/change-password", auth.change_password),
     path("v1/auth/logout-all", auth.logout_all),
+    path("v1/auth/forgot-password", auth.forgot_password),
+    path("v1/auth/reset-password", auth.reset_password),
+    path("v1/internal/app-error", auth.internal_app_error),
     path("v1/validate/pincode", auth.pincode),
     path("v1/validate/gstin", auth.gstin),
     # internal (Next.js server only)

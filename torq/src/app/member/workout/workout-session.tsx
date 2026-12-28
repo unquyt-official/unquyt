@@ -146,12 +146,12 @@ export function WorkoutSession({
   const toggle = (e: SessionExercise, i: number) => {
     const row = update(e, i, { done: !rows[e.exerciseId][i].done }, true);
     if (row.done) {
-      if (e.restSec > 0)
-        setRest({
-          endsAt: Date.now() + e.restSec * 1000,
-          total: e.restSec,
-          label: e.name,
-        });
+      const restSec = e.restSec > 0 ? e.restSec : 60; // default rest when the plan sets none
+      setRest({
+        endsAt: Date.now() + restSec * 1000,
+        total: restSec,
+        label: e.name,
+      });
       if (doneCount + 1 === total)
         toast.success("All sets done! Tap Finish workout 🏁");
     }

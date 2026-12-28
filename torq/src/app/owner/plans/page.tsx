@@ -17,6 +17,7 @@ import { formatInr } from "@/lib/labels";
 import { requireOwner } from "@/lib/owner";
 import { prisma } from "@/lib/prisma";
 import { PlanForm } from "./plan-form";
+import { BatchCard } from "./batches/batch-card";
 
 export const metadata: Metadata = { title: "Membership plans · UnQuyt" };
 
@@ -31,7 +32,7 @@ export default async function PlansPage() {
   return (
     <div className="grid gap-8">
       <PageHeader
-        title="Membership plans"
+        title="Plans & batches"
         description="The packages members can buy, like monthly, quarterly or yearly."
       />
       <div className="grid items-start gap-6 lg:grid-cols-[1fr_360px]">
@@ -92,14 +93,17 @@ export default async function PlansPage() {
             )}
           </CardContent>
         </Card>
-        <Card>
-          <CardHeader>
-            <CardTitle>Add a plan</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <PlanForm />
-          </CardContent>
-        </Card>
+        <div className="grid gap-6">
+          <Card>
+            <CardHeader>
+              <CardTitle>Add a plan</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <PlanForm />
+            </CardContent>
+          </Card>
+          <BatchCard gymId={gymId} />
+        </div>
       </div>
     </div>
   );

@@ -24,18 +24,21 @@ import { StatCard } from "@/components/stat-card";
 import { computeBadges, computeLevel } from "@/lib/achievements";
 import { requireProfile } from "@/lib/auth";
 import { effectiveGoals } from "@/lib/goals";
-import { todayIST } from "@/lib/membership";
+import { addDays, todayIST } from "@/lib/membership";
+import { WeeklySummary } from "@/components/weekly/weekly-summary";
 import { prisma } from "@/lib/prisma";
 import { getHistory, streak, weightSeries } from "@/lib/tracking";
 import { cn } from "@/lib/utils";
 import { WeightForm } from "./weight-form";
+import { ShareReport } from "./share-report";
+import { headers } from "next/headers";
 
 export const metadata: Metadata = { title: "Progress · UnQuyt" };
 
 export default async function ProgressPage() {
   const member = await requireProfile(["MEMBER"]);
   const today = todayIST();
-  const [history, visits] = await Promise.all([
+  const [history, visits, weekVisits] = await Promise.all([
     getHistory(member.id, today, 365),
     prisma.checkIn.count({
       where: {
@@ -47,7 +50,12 @@ export default async function ProgressPage() {
         },
       },
     }),
+    prisma.checkIn.count({
+      where: { memberId: member.id, date: { gte: addDays(today, -6) } },
+    }),
   ]);
+  const h = await headers();
+  const origin = `${h.get("x-forwarded-proto") ?? "http"}://${h.get("host")}`;
   const goals = effectiveGoals(member);
   const last7 = history.slice(-7);
   const logged7 = last7.filter((d) => d.logged);
@@ -98,6 +106,25 @@ export default async function ProgressPage() {
           hint={`Target ${goals.waterMl / 1000} L`}
         />
       </div>
+
+      <WeeklySummary
+        history={history}
+        visits={weekVisits}
+        firstName={member.fullName.split(" ")[0]}
+      />
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Share your progress report</CardTitle>
+          <CardDescription>
+            A private link with your start-vs-now weight and measurements, for
+            friends, family or Instagram. Only people with the link can see it.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <ShareReport token={member.progressShareToken} origin={origin} />
+        </CardContent>
+      </Card>
 
       {/* Level + badges */}
       <Card>

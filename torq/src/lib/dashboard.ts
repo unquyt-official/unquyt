@@ -36,6 +36,28 @@ export async function revenueByMonth(gymId: string, today: Date, months = 6) {
   }));
 }
 
+/** Expenses per month (by spend date), oldest first, same bars as revenueByMonth. */
+export async function expensesByMonth(gymId: string, today: Date, months = 6) {
+  const first = new Date(
+    Date.UTC(today.getUTCFullYear(), today.getUTCMonth() - (months - 1), 1),
+  );
+  const rows = await prisma.expense.findMany({
+    where: { gymId, spentOn: { gte: first } },
+    select: { spentOn: true, amountInr: true },
+  });
+  const sums = new Map<string, number>();
+  for (const r of rows) {
+    const k = monthKey(r.spentOn);
+    sums.set(k, (sums.get(k) ?? 0) + r.amountInr);
+  }
+  return Array.from({ length: months }, (_, i) => {
+    const d = new Date(
+      Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + i, 1),
+    );
+    return { label: short(d), value: sums.get(monthKey(d)) ?? 0 };
+  });
+}
+
 /** Check-ins per day for the last `days` days, oldest first. */
 export async function checkInsByDay(gymId: string, today: Date, days = 14) {
   const from = addDays(today, -(days - 1));

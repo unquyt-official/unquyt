@@ -1,6 +1,7 @@
 import { PageHeader } from "@/components/page-header";
 import { effectiveGoals } from "@/lib/goals";
 import { getMealPlan } from "@/lib/meals";
+import { mealPlanInputSchema } from "@/lib/meal-shared";
 import { prisma } from "@/lib/prisma";
 import { MealPlanEditor } from "./meal-plan-editor";
 
@@ -16,6 +17,16 @@ export async function MealEditorPage({
     prisma.profile.findUniqueOrThrow({ where: { id: memberId } }),
     getMealPlan(memberId),
   ]);
+  const saved = await prisma.planTemplate.findMany({
+    where: { gymId: member.gymId!, kind: "MEAL" },
+    orderBy: { createdAt: "desc" },
+    take: 50,
+    select: { id: true, name: true, data: true },
+  });
+  const gymTemplates = saved.flatMap((t) => {
+    const p = mealPlanInputSchema.safeParse({ name: t.name, ...(t.data as object) });
+    return p.success ? [{ id: t.id, ...p.data }] : [];
+  });
   const g = effectiveGoals(member);
   return (
     <div className="grid gap-6">
@@ -30,6 +41,7 @@ export async function MealEditorPage({
         memberName={member.fullName}
         diet={member.dietPreference}
         goals={{ calories: g.calories, proteinG: g.proteinG }}
+        gymTemplates={gymTemplates}
         initial={
           plan && {
             name: plan.name,

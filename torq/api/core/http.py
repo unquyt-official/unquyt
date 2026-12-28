@@ -3,6 +3,7 @@ import functools
 import hmac
 import json
 import logging
+import traceback
 from dataclasses import dataclass
 from datetime import timedelta
 
@@ -127,8 +128,15 @@ def endpoint(methods=("GET",), auth="user", roles=None):
                     {"error": "UnQuyt is very busy right now. Please try again in a minute.", "code": "db_unavailable"},
                     status=503,
                 )
-            except Exception:  # never leak internals to the app
+            except Exception as e:  # never leak internals to the app
                 log.exception("Unhandled error in %s", fn.__name__)
+                try:
+                    from .services.alerts import report_error
+
+                    report_error("api", f"{type(e).__name__}: {e}", f"{request.method} {request.path}",
+                                 traceback.format_exc(limit=8))
+                except Exception:  # the alert itself must never fail the request
+                    log.exception("could not report error")
                 return JsonResponse({"error": "Something went wrong on our side. Please try again."}, status=500)
 
         return view

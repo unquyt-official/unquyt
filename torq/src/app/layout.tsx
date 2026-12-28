@@ -33,6 +33,13 @@ export const metadata: Metadata = {
   description:
     "Members, workouts, meal plans, attendance and fees for independent gyms — in one place.",
   applicationName: "UnQuyt",
+  openGraph: {
+    siteName: "UnQuyt",
+    type: "website",
+    title: "UnQuyt — Gym Management & AI Coaching",
+    description:
+      "Members, workouts, meal plans, attendance and fees for independent gyms — in one place.",
+  },
   appleWebApp: {
     capable: true,
     title: "UnQuyt",

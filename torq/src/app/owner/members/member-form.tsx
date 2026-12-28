@@ -32,6 +32,7 @@ export type MemberFormValues = {
   dietPreference: string | null;
   trainerId: string | null;
   healthNotes: string | null;
+  batchId?: string | null;
 };
 
 export function MemberForm({
@@ -39,8 +40,14 @@ export function MemberForm({
   trainers,
   plans,
   today,
+  batches,
+  prefill,
   action = saveMember,
 }: {
+  /** Gym batches (morning/evening). Omit to hide the picker. */
+  batches?: Option[];
+  /** Pre-filled details when converting an enquiry. */
+  prefill?: { fullName?: string; phone?: string; enquiryId?: string };
   member?: MemberFormValues;
   /** Omit to hide the trainer picker (members editing themselves). */
   trainers?: Option[];
@@ -58,12 +65,15 @@ export function MemberForm({
   return (
     <form onSubmit={onSubmit} className="grid gap-6">
       <input type="hidden" name="id" value={member?.id ?? ""} />
+      {prefill?.enquiryId && (
+        <input type="hidden" name="enquiryId" value={prefill.enquiryId} />
+      )}
 
       <Section title="Contact">
         <FormField
           label="Full name"
           name="fullName"
-          defaultValue={member?.fullName}
+          defaultValue={member?.fullName ?? prefill?.fullName}
           required
           errors={fe?.fullName}
         />
@@ -73,7 +83,7 @@ export function MemberForm({
             name="phone"
             type="tel"
             placeholder="+91 98765 43210"
-            defaultValue={member?.phone ?? ""}
+            defaultValue={member?.phone ?? prefill?.phone ?? ""}
             errors={fe?.phone}
           />
           <FormField
@@ -163,6 +173,16 @@ export function MemberForm({
             defaultValue={member?.trainerId ?? ""}
             errors={fe?.trainerId}
           />
+          {batches && batches.length > 0 && (
+            <SelectField
+              label="Batch"
+              name="batchId"
+              placeholder="No fixed batch"
+              options={batches}
+              defaultValue={member?.batchId ?? ""}
+              errors={fe?.batchId}
+            />
+          )}
         </Section>
       )}
 

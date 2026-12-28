@@ -10,7 +10,10 @@ import {
   todayIST,
 } from "@/lib/membership";
 import { runGymSweep } from "@/lib/membership-sweep";
+import { after } from "next/server";
+
 import { prisma } from "@/lib/prisma";
+import { sendPush } from "@/lib/push";
 import { getHistory, getHistoryMany, lastActive, streak } from "@/lib/tracking";
 
 export type NotificationKind =
@@ -34,7 +37,9 @@ export type NotificationKind =
   | "deactivated"
   | "payment_claimed"
   | "payment_received"
-  | "billing";
+  | "billing"
+  | "freeze"
+  | "enquiry";
 
 type NewNotification = {
   recipientId: string;
@@ -53,7 +58,23 @@ const first = (name: string) => name.split(" ")[0];
 /** Create notifications; duplicates (same person + key) are silently skipped. */
 export async function notify(...items: NewNotification[]) {
   if (!items.length) return;
-  await prisma.notification.createMany({ data: items, skipDuplicates: true });
+  const res = await prisma.notification.createMany({
+    data: items,
+    skipDuplicates: true,
+  });
+  if (!res.count) return; // all duplicates (already sent)
+  // Phone notifications go out after the response, so pages stay fast.
+  // Some were duplicates: only push the ones that can't be repeats.
+  const fresh = res.count === items.length ? items : items.filter((i) => !i.key);
+  const jobs = fresh.map((i) => ({
+    recipientId: i.recipientId,
+    payload: { title: i.title, body: i.body ?? null, url: i.href ?? null, tag: i.key ?? undefined },
+  }));
+  try {
+    after(() => sendPush(jobs));
+  } catch {
+    await sendPush(jobs); // outside a request (scripts)
+  }
 }
 
 /** Streak milestones worth celebrating. */

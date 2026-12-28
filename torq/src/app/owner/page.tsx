@@ -25,6 +25,7 @@ import {
   membersAtRisk,
   QUIET_DAYS,
   revenueByMonth,
+  expensesByMonth,
 } from "@/lib/dashboard";
 import { formatDate, formatInr } from "@/lib/labels";
 import { waLink } from "@/lib/whatsapp";
@@ -98,6 +99,8 @@ export default async function OwnerHome() {
     checkInsByDay(gymId, today),
     membersAtRisk(gymId, today),
   ]);
+  const expenses = await expensesByMonth(gymId, today);
+  const spentThisMonth = expenses.at(-1)?.value ?? 0;
   const [lastMonth, thisMonth] = revenue.slice(-2).map((r) => r.value);
   const revChange = lastMonth
     ? Math.round(((thisMonth - lastMonth) / lastMonth) * 100)
@@ -199,12 +202,33 @@ export default async function OwnerHome() {
               format={compactInr}
               label="Fees collected per month, last 6 months"
             />
-            <Link
-              href="/owner/fees"
-              className="text-primary mt-2 inline-block text-sm font-medium hover:underline"
-            >
-              See payments →
-            </Link>
+            <p className="mt-2 text-sm">
+              Expenses {formatInr(spentThisMonth)} · Profit{" "}
+              <span
+                className={
+                  thisMonth - spentThisMonth < 0
+                    ? "text-destructive font-semibold"
+                    : "font-semibold"
+                }
+              >
+                {formatInr(thisMonth - spentThisMonth)}
+              </span>{" "}
+              this month
+            </p>
+            <div className="mt-1 flex gap-4">
+              <Link
+                href="/owner/fees"
+                className="text-primary text-sm font-medium hover:underline"
+              >
+                See payments →
+              </Link>
+              <Link
+                href="/owner/expenses"
+                className="text-primary text-sm font-medium hover:underline"
+              >
+                Expenses →
+              </Link>
+            </div>
           </CardContent>
         </Card>
         <Card>

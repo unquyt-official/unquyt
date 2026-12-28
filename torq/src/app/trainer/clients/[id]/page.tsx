@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import {
@@ -151,6 +152,12 @@ export default async function ClientPage({
         </div>
       </div>
       <BodyProgress memberId={client.id} editable={false} />
+      <Link
+        href={`/trainer/clients/${client.id}/report`}
+        className="text-primary w-fit text-sm font-medium hover:underline"
+      >
+        Printable progress report →
+      </Link>
     </div>
   );
 }

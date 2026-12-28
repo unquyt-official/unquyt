@@ -38,6 +38,7 @@ import { AccessPanel } from "../../access-panel";
 import { deleteMember } from "../actions";
 import { MemberForm } from "../member-form";
 import { MembershipPanel } from "../membership-panel";
+import { FreezePanel } from "../freeze/freeze-panel";
 
 export const metadata: Metadata = { title: "Member · UnQuyt" };
 
@@ -60,6 +61,10 @@ export default async function MemberPage({
     .catch(() => null); // invalid uuid -> not found
   if (!member) notFound();
 
+  const batches = await prisma.batch.findMany({
+    where: { gymId },
+    orderBy: { startTime: "asc" },
+  });
   const [trainers, plans, history, offers, referrals, visits] =
     await Promise.all([
       prisma.profile.findMany({
@@ -161,6 +166,10 @@ export default async function MemberPage({
                 value: t.id,
                 label: t.fullName,
               }))}
+              batches={batches.map((b) => ({
+                value: b.id,
+                label: `${b.name} (${b.startTime}–${b.endTime})`,
+              }))}
             />
           </CardContent>
         </Card>
@@ -211,6 +220,7 @@ export default async function MemberPage({
               status: m.status,
             }))}
           />
+          <FreezePanel memberId={member.id} />
           <AccessPanel
             profileId={member.id}
             hasLogin={Boolean(member.userId)}

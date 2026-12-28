@@ -3,6 +3,8 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   /* config options here */
   cacheComponents: true,
+  // Link-preview cards read the logo from assets/ at request time.
+  outputFileTracingIncludes: { "/**/*": ["./assets/**/*"] },
   partialPrefetching: true,
   experimental: {
     // Detects lost signal, shows a banner and retries pages and saves on reconnect.

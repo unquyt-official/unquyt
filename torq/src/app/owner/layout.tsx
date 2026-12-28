@@ -8,6 +8,8 @@ const NAV: NavItem[] = [
   { href: "/owner/members", label: "Members", icon: "members" },
   { href: "/owner/checkin", label: "Check-in", icon: "checkin" },
   { href: "/owner/fees", label: "Fees", icon: "fees" },
+  { href: "/owner/enquiries", label: "Enquiries", icon: "enquiries" },
+  { href: "/owner/expenses", label: "Expenses", icon: "expenses" },
   { href: "/owner/trainers", label: "Trainers", icon: "trainers" },
   { href: "/owner/plans", label: "Plans", icon: "plans" },
   { href: "/owner/offers", label: "Offers", icon: "offers" },
@@ -22,7 +24,7 @@ export default function OwnerLayout({
   children: React.ReactNode;
 }) {
   return (
-    <PortalShell portalName="Owner" nav={NAV}>
+    <PortalShell portalName="Owner" nav={NAV} tabBar>
       <Suspense fallback={null}>
         <BillingGate />
       </Suspense>

@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+
 import { Button } from "@/components/ui/button";
 import { useFormAction } from "@/hooks/use-form-action";
 import { startTabSession } from "@/lib/tab-session";
@@ -36,6 +38,12 @@ export function LoginForm() {
         required
         errors={state.fieldErrors?.password}
       />
+      <Link
+        href="/forgot-password"
+        className="text-primary -mt-2 justify-self-end text-sm font-medium hover:underline"
+      >
+        Forgot password?
+      </Link>
       {state.error && (
         <p role="alert" className="text-destructive text-sm">
           {state.error}

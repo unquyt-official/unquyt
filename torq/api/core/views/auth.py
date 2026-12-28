@@ -1,12 +1,15 @@
 """Logins, sessions, gym signup, and validation endpoints."""
+import logging
+import os
 import re
 
 from ..http import ApiError, client_ip, endpoint, issue_token, need
 from ..models import AuthUser, Gym, Profile
-from ..services import accounts, limits
+from ..services import accounts, alerts, limits
 from ..services import validation as v
 
 HOME = {"PLATFORM_ADMIN": "/superadmin", "OWNER": "/owner", "TRAINER": "/trainer", "MEMBER": "/member"}
+log = logging.getLogger("torq")
 DEMO_EMAIL = re.compile(r"^demo-(owner|trainer|member)@torq\.dev$")
 
 
@@ -62,6 +65,52 @@ def logout_all(request):
         return {"ok": True}
     u.token_version += 1
     u.save(update_fields=["token_version"])
+    return {"ok": True}
+
+
+@endpoint(methods=("POST",), auth="internal")
+def forgot_password(request):
+    """
+    Emails a one-time reset link. Always answers the same way, so nobody can
+    find out which emails have logins. Internal-only: the link's address comes
+    from APP_URL or the Next.js server, never from a browser.
+    """
+    email = str(request.json.get("email") or "").strip().lower()
+    app = (os.environ.get("APP_URL") or str(request.json.get("appUrl") or "")).rstrip("/")
+    if email and not DEMO_EMAIL.match(email) and app:
+        started = accounts.start_password_reset(email)
+        if started:
+            user, token = started
+            p = Profile.objects.filter(user_id=user.id).first()
+            name = (p.full_name.split(" ")[0] if p and p.full_name else "there")
+            sent = alerts.send_email(
+                [user.email], "Reset your UnQuyt password",
+                f"Hi {name},\n\nSomeone (hopefully you) asked to reset your UnQuyt password. "
+                f"Open this link within {accounts.RESET_HOURS} hour to choose a new one:\n\n"
+                f"{app}/reset-password?token={token}\n\n"
+                "If you didn't ask for this, ignore this email. Your password stays the same.\n\n- UnQuyt",
+            )
+            if not sent:
+                log.warning("password reset email not sent (email isn't set up)")
+    return {"ok": True}
+
+
+@endpoint(methods=("POST",), auth="public")
+def reset_password(request):
+    token, password = need(request.json, "token", "password")
+    accounts.finish_password_reset(str(token), str(password))
+    return {"ok": True}
+
+
+@endpoint(methods=("POST",), auth="internal")
+def internal_app_error(request):
+    """Errors reported by the Next.js app (server and browser) become Superadmin alerts."""
+    alerts.report_error(
+        source=str(request.json.get("source") or "web")[:20],
+        message=str(request.json.get("message") or "Unknown error"),
+        where=str(request.json.get("where") or ""),
+        detail=str(request.json.get("detail") or ""),
+    )
     return {"ok": True}
 
 

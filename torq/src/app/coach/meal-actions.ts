@@ -81,3 +81,52 @@ export async function removeMealPlan(memberId: string): Promise<MealResult> {
   revalidateMember(member.id);
   return { ok: true, message: "Meal plan removed." };
 }
+
+/** Save the current meal plan as a reusable template for this gym. */
+export async function saveMealTemplate(
+  memberId: string,
+  input: MealPlanInput,
+): Promise<MealResult & { id?: string }> {
+  const member = await coachable(memberId);
+  if (!member) return { ok: false, error: "You can't save templates here." };
+  const parsed = mealPlanInputSchema.safeParse(input);
+  if (!parsed.success)
+    return { ok: false, error: parsed.error.issues[0]?.message ?? "Check the plan." };
+  const count = await prisma.planTemplate.count({
+    where: { gymId: member.gymId, kind: "MEAL" },
+  });
+  if (count >= 50) return { ok: false, error: "Up to 50 meal templates per gym. Delete an old one first." };
+  const t = await prisma.planTemplate.create({
+    data: {
+      gymId: member.gymId,
+      createdById: member.coach.id,
+      kind: "MEAL",
+      name: parsed.data.name,
+      data: { notes: parsed.data.notes, items: parsed.data.items },
+    },
+  });
+  revalidatePath("/trainer", "layout");
+  revalidatePath("/owner/members", "layout");
+  return { ok: true, message: `Saved "${t.name}" as a template.`, id: t.id };
+}
+
+/** Delete one of the gym's meal templates (its creator or the owner). */
+export async function deleteMealTemplate(
+  memberId: string,
+  id: string,
+): Promise<MealResult> {
+  const member = await coachable(memberId);
+  if (!member) return { ok: false, error: "Not allowed." };
+  const res = await prisma.planTemplate.deleteMany({
+    where: {
+      id,
+      gymId: member.gymId,
+      kind: "MEAL",
+      ...(member.coach.role === "TRAINER" ? { createdById: member.coach.id } : {}),
+    },
+  });
+  if (!res.count) return { ok: false, error: "Only the trainer who saved it (or the owner) can delete it." };
+  revalidatePath("/trainer", "layout");
+  revalidatePath("/owner/members", "layout");
+  return { ok: true, message: "Template deleted." };
+}

@@ -20,7 +20,8 @@ import { computeLevel, quoteOfTheDay } from "@/lib/achievements";
 import { requireProfile } from "@/lib/auth";
 import { effectiveGoals } from "@/lib/goals";
 import { formatDate, formatInr } from "@/lib/labels";
-import { daysLeft, membershipState, todayIST } from "@/lib/membership";
+import { addDays, daysLeft, membershipState, todayIST } from "@/lib/membership";
+import { WeeklySummary } from "@/components/weekly/weekly-summary";
 import { timeIST } from "@/lib/checkin";
 import { prisma } from "@/lib/prisma";
 import { getHistory, streak } from "@/lib/tracking";
@@ -115,6 +116,13 @@ export default async function MemberToday() {
   const msState = membershipState(membership?.endDate, today);
   const planDay = plan?.days.find((d) => d.weekday === weekdayOf(today));
   const firstName = member.fullName.split(" ")[0];
+  // Sunday and Monday: show last week's summary on the home screen.
+  const showWeek = [0, 1].includes(today.getUTCDay());
+  const weekVisits = showWeek
+    ? await prisma.checkIn.count({
+        where: { memberId: member.id, date: { gte: addDays(today, -6) } },
+      })
+    : 0;
 
   return (
     <div className="stagger grid gap-6">
@@ -190,6 +198,15 @@ export default async function MemberToday() {
           </Link>
         </div>
       </section>
+
+      {showWeek && (
+        <WeeklySummary
+          history={history}
+          visits={weekVisits}
+          firstName={firstName}
+          compact
+        />
+      )}
 
       {unpaid._count > 0 && (
         <Link

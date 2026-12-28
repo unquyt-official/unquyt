@@ -32,6 +32,7 @@ import { ApiProblem } from "./api-problem";
 import { AlertList } from "./alerts/alert-list";
 import { DemoTools } from "./demo-tools";
 import { StatusBadges, UsageBar } from "./usage-bar";
+import { UsageCharts } from "./usage-charts";
 
 export const metadata: Metadata = { title: "Superadmin · UnQuyt" };
 
@@ -207,6 +208,8 @@ export default async function SuperadminHome() {
           </CardContent>
         </Card>
       </div>
+
+      <UsageCharts />
 
       <div className="grid gap-6 lg:grid-cols-2">
         <Card>

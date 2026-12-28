@@ -1,4 +1,6 @@
 """Logins and gym signup (with business checks and duplicate-trial detection)."""
+import hashlib
+import math
 import re
 import secrets
 import unicodedata
@@ -8,24 +10,80 @@ from django.contrib.auth.hashers import check_password, make_password
 from django.db import IntegrityError, transaction
 
 from ..http import ApiError
-from ..models import AuthUser, Gym, Profile, utcnow
+from ..models import AuthUser, Gym, PasswordReset, Profile, utcnow
 from . import alerts, platform
 
 DUMMY_HASH = make_password("torq-timing-equaliser")
 
 
+MAX_FAILED_LOGINS = 5
+LOCK_MINUTES = 15
+
+
+def _locked_message(until) -> str:
+    mins = max(1, math.ceil((until - utcnow()).total_seconds() / 60))
+    return (f"Too many wrong passwords. For your safety this login is locked for {mins} more "
+            f"minute{'s' if mins != 1 else ''}. Use \u201cForgot password?\u201d if you can't remember it.")
+
+
 def authenticate(email: str, password: str, ip: str = "") -> AuthUser | None:
+    """Checks the password. After 5 wrong tries in a row the login locks for 15 minutes."""
     user = AuthUser.objects.filter(email=(email or "").strip().lower()).first()
     if not user:
         check_password(password or "", DUMMY_HASH)  # same timing whether or not the email exists
         return None
+    if user.locked_until and user.locked_until > utcnow():
+        raise ApiError(429, _locked_message(user.locked_until), code="locked")
 
     def upgrade(raw):  # bcrypt (from Supabase) -> PBKDF2 on first good login
         AuthUser.objects.filter(id=user.id).update(password_hash=make_password(raw), updated_at=utcnow())
 
     if not check_password(password or "", user.password_hash, setter=upgrade):
+        with transaction.atomic():
+            u = AuthUser.objects.select_for_update().get(id=user.id)
+            u.failed_logins += 1
+            fields = ["failed_logins"]
+            if u.failed_logins >= MAX_FAILED_LOGINS:
+                u.failed_logins, u.locked_until = 0, utcnow() + timedelta(minutes=LOCK_MINUTES)
+                fields.append("locked_until")
+            u.save(update_fields=fields)
+        if "locked_until" in fields:
+            raise ApiError(429, _locked_message(u.locked_until), code="locked")
         return None
-    AuthUser.objects.filter(id=user.id).update(last_login_at=utcnow(), last_login_ip=(ip or None))
+    AuthUser.objects.filter(id=user.id).update(last_login_at=utcnow(), last_login_ip=(ip or None), failed_logins=0, locked_until=None)
+    return user
+
+
+RESET_HOURS = 1
+
+
+def _hash_token(token: str) -> str:
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
+def start_password_reset(email: str) -> tuple[AuthUser, str] | None:
+    """A one-time reset token for this email, or None (unknown email, or too many requests)."""
+    user = AuthUser.objects.filter(email=(email or "").strip().lower()).first()
+    if not user:
+        return None
+    recent = PasswordReset.objects.filter(user_id=user.id, created_at__gte=utcnow() - timedelta(hours=1)).count()
+    if recent >= 3:
+        return None
+    token = secrets.token_urlsafe(32)
+    PasswordReset.objects.create(user_id=user.id, token_hash=_hash_token(token), expires_at=utcnow() + timedelta(hours=RESET_HOURS))
+    return user, token
+
+
+def finish_password_reset(token: str, password: str) -> AuthUser:
+    validate_password(password)
+    with transaction.atomic():
+        r = PasswordReset.objects.select_for_update().filter(token_hash=_hash_token(token or "")).first()
+        if not r or r.used_at or r.expires_at < utcnow():
+            raise ApiError(400, "This reset link has expired or was already used. Ask for a new one.", code="bad_token")
+        user = AuthUser.objects.get(id=r.user_id)
+        set_password(user, password)  # also signs out every device
+        AuthUser.objects.filter(id=user.id).update(failed_logins=0, locked_until=None)
+        PasswordReset.objects.filter(user_id=user.id, used_at=None).update(used_at=utcnow())
     return user
 
 

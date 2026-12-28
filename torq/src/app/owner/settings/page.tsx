@@ -12,6 +12,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { PageHeader } from "@/components/page-header";
+import { PushCard } from "@/components/push/push-card";
 import { requireOwner } from "@/lib/owner";
 import { PasswordForm } from "@/app/account/password-form";
 import { GymForm, OwnerProfileForm } from "./forms";
@@ -102,6 +103,7 @@ export default async function SettingsPage() {
           />
         </CardContent>
       </Card>
+      <PushCard description="Get new enquiries' follow-ups, pause requests and payment claims on this phone." />
     </div>
   );
 }

@@ -1,4 +1,7 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
+
+import { TorqLoader } from "@/components/progress";
 
 import { Card, CardContent } from "@/components/ui/card";
 import { PageHeader } from "@/components/page-header";
@@ -10,9 +13,24 @@ import { MemberForm } from "../member-form";
 
 export const metadata: Metadata = { title: "Add member · UnQuyt" };
 
-export default async function NewMemberPage() {
+export default function NewMemberPage(props: PageProps<"/owner/members/new">) {
+  return (
+    <Suspense fallback={<TorqLoader />}>
+      <NewMember {...props} />
+    </Suspense>
+  );
+}
+
+async function NewMember({ searchParams }: PageProps<"/owner/members/new">) {
   const { gymId } = await requireOwner();
-  const [trainers, plans] = await Promise.all([
+  const sp = await searchParams;
+  const one = (v: string | string[] | undefined) =>
+    typeof v === "string" ? v.slice(0, 80) : undefined;
+  const enquiryId = one(sp.enquiry);
+  const prefill = enquiryId
+    ? { enquiryId, fullName: one(sp.name), phone: one(sp.phone) }
+    : undefined;
+  const [trainers, plans, batches] = await Promise.all([
     prisma.profile.findMany({
       where: { gymId, role: "TRAINER", isActive: true },
       orderBy: { fullName: "asc" },
@@ -21,6 +39,10 @@ export default async function NewMemberPage() {
     prisma.membershipPlan.findMany({
       where: { gymId, isActive: true },
       orderBy: { durationMonths: "asc" },
+    }),
+    prisma.batch.findMany({
+      where: { gymId },
+      orderBy: { startTime: "asc" },
     }),
   ]);
 
@@ -40,6 +62,11 @@ export default async function NewMemberPage() {
               label: `${p.name} · ${formatInr(p.priceInr)}`,
             }))}
             today={toDateInput(todayIST())}
+            batches={batches.map((b) => ({
+              value: b.id,
+              label: `${b.name} (${b.startTime}–${b.endTime})`,
+            }))}
+            prefill={prefill}
           />
         </CardContent>
       </Card>

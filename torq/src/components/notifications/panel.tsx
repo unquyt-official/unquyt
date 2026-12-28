@@ -9,12 +9,14 @@ import {
   CalendarX,
   CheckCheck,
   Dumbbell,
-  Medal,
-  Salad,
   Flame,
   Hand,
+  Inbox,
+  Medal,
   MessageSquareQuote,
   PartyPopper,
+  PauseCircle,
+  Salad,
   Target,
   Trophy,
   UserPlus,
@@ -57,6 +59,8 @@ const ICONS: Record<string, LucideIcon> = {
   meal_plan: Salad,
   pr: Medal,
   client_pr: Medal,
+  freeze: PauseCircle,
+  enquiry: Inbox,
 };
 
 function timeAgo(iso: string): string {

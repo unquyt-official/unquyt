@@ -21,12 +21,11 @@ export async function generateMetadata({
     where: { slug },
     select: { name: true, city: true },
   });
-  return {
-    title: gym ? `Join ${gym.name} · UnQuyt` : "Join · UnQuyt",
-    description: gym
-      ? `Plans and offers at ${gym.name}${gym.city ? `, ${gym.city}` : ""}.`
-      : undefined,
-  };
+  const title = gym ? `Join ${gym.name} · UnQuyt` : "Join · UnQuyt";
+  const description = gym
+    ? `Plans and offers at ${gym.name}${gym.city ? `, ${gym.city}` : ""}.`
+    : undefined;
+  return { title, description, openGraph: { title, description } };
 }
 
 /** Public join page: plans + live offers. No login needed. */

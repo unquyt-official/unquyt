@@ -56,6 +56,8 @@ const memberSchema = z.object({
     "JAIN",
   ]),
   trainerId: optionalUuid(),
+  batchId: optionalUuid(),
+  enquiryId: optionalUuid(),
   healthNotes: optionalText(1000),
   // Only on "Add member": optionally start a membership straight away.
   planId: optionalUuid(),
@@ -85,7 +87,7 @@ export async function saveMember(
   const { gymId } = await requireOwner();
   const parsed = memberSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return fieldErrors(parsed.error);
-  const { id, planId, startDate, dateOfBirth, ...rest } = parsed.data;
+  const { id, planId, startDate, dateOfBirth, enquiryId, ...rest } = parsed.data;
 
   // The trainer must belong to this gym.
   if (rest.trainerId) {
@@ -94,6 +96,12 @@ export async function saveMember(
     });
     if (!ok)
       return { fieldErrors: { trainerId: ["Pick a trainer from your gym"] } };
+  }
+  // A batch picker only shows when the gym has batches; keep unknown ones out.
+  const batchSent = formData.has("batchId");
+  if (rest.batchId) {
+    const ok = await prisma.batch.count({ where: { id: rest.batchId, gymId } });
+    if (!ok) return { fieldErrors: { batchId: ["Pick a batch from your gym"] } };
   }
 
   const data = {
@@ -108,6 +116,7 @@ export async function saveMember(
     dietPreference: rest.dietPreference ?? null,
     trainerId: rest.trainerId ?? null,
     healthNotes: rest.healthNotes ?? null,
+    ...(batchSent ? { batchId: rest.batchId ?? null } : {}),
   };
 
   try {
@@ -163,6 +172,11 @@ export async function saveMember(
           },
         });
       }
+      if (enquiryId)
+        await tx.enquiry.updateMany({
+          where: { id: enquiryId, gymId },
+          data: { status: "JOINED", memberId: m.id, followUpOn: null },
+        });
       return m;
     });
     if (data.trainerId) await notifyNewClient(gymId, data.trainerId, member);

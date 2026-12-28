@@ -65,9 +65,8 @@ export default async function RemindersPage() {
           ) : (
             <p>
               <b>One-tap mode.</b> Tap <i>Send on WhatsApp</i> to open WhatsApp
-              with the message ready. To send automatically, add your WhatsApp
-              Business API details (WHATSAPP_TOKEN, WHATSAPP_PHONE_NUMBER_ID,
-              WHATSAPP_TEMPLATE) to the server settings.
+              with the message ready, then tap send. Fully automatic sending
+              is coming soon.
             </p>
           )}
         </CardContent>

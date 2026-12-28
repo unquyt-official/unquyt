@@ -47,6 +47,7 @@ export async function runGymSweep(gymId: string, { force = false } = {}) {
   });
 
   const deactivated: string[] = [];
+  const inApp: Parameters<typeof notify> = [];
   let reminders = 0;
   for (const m of members) {
     const ms = m.memberships[0];
@@ -64,6 +65,28 @@ export async function runGymSweep(gymId: string, { force = false } = {}) {
             body,
           }).then(() => reminders++)
         : null;
+
+    // Same keys as the in-app daily check, so nobody gets it twice.
+    if (left === 3 || left === 0)
+      inApp.push({
+        recipientId: m.id,
+        gymId,
+        kind: "renewal_due",
+        key: `renewal_due:${ymd(ms.endDate)}`,
+        title: left === 0 ? "Your membership ends today" : "Your membership ends in 3 days",
+        body: `Renew your ${ms.plan.name} plan at the front desk to keep training.`,
+        href: "/member",
+      });
+    else if (left < 0 && -left <= gym.graceDays)
+      inApp.push({
+        recipientId: m.id,
+        gymId,
+        kind: "membership_expired",
+        key: `expired:${ymd(ms.endDate)}`,
+        title: "Your membership has expired",
+        body: `Renew by ${formatDate(addDays(ms.endDate, gym.graceDays))} to keep your access.`,
+        href: "/member",
+      });
 
     if (left === 3)
       await wa(
@@ -104,11 +127,51 @@ export async function runGymSweep(gymId: string, { force = false } = {}) {
     }
   }
 
-  if (deactivated.length) {
-    const owners = await prisma.profile.findMany({
-      where: { gymId, role: "OWNER" },
-      select: { id: true },
+  // Members with a workout plan who haven't trained for 3+ days: a gentle nudge.
+  const idle = await prisma.profile.findMany({
+    where: {
+      gymId,
+      role: "MEMBER",
+      isActive: true,
+      workoutPlans: { some: { isActive: true } },
+      workoutLogs: { none: { date: { gte: addDays(today, -2) } } },
+    },
+    select: { id: true, fullName: true },
+    take: 500,
+  });
+  for (const m of idle)
+    inApp.push({
+      recipientId: m.id,
+      gymId,
+      kind: "workout_plan",
+      key: `workout_nudge:${ymd(today)}`,
+      title: `Time to train, ${m.fullName.split(" ")[0]} 💪`,
+      body: "It's been a few days. Even a short session keeps your progress going.",
+      href: "/member/workout",
     });
+  if (inApp.length) await notify(...inApp);
+
+  const owners = await prisma.profile.findMany({
+    where: { gymId, role: "OWNER" },
+    select: { id: true },
+  });
+  const followUps = await prisma.enquiry.count({
+    where: { gymId, status: { in: ["NEW", "FOLLOW_UP"] }, followUpOn: { lte: today } },
+  });
+  if (followUps)
+    await notify(
+      ...owners.map((o) => ({
+        recipientId: o.id,
+        gymId,
+        kind: "enquiry" as const,
+        key: `followups:${ymd(today)}`,
+        title: `${followUps} enquir${followUps === 1 ? "y" : "ies"} to follow up today`,
+        body: "A quick call today turns interest into a new member.",
+        href: "/owner/enquiries",
+      })),
+    );
+
+  if (deactivated.length) {
     await notify(
       ...owners.map((o) => ({
         recipientId: o.id,

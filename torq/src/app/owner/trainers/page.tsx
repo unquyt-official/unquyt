@@ -1,5 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { ChevronRight } from "lucide-react";
+
+import { Avatar } from "@/components/avatar";
 
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -44,7 +47,39 @@ export default async function TrainersPage() {
                 No trainers yet. Add your first trainer.
               </p>
             ) : (
-              <Table>
+              <>
+              {/* Phones: one card per trainer */}
+              <ul className="grid gap-3 md:hidden">
+                {trainers.map((t) => (
+                  <li key={t.id}>
+                    <Link
+                      href={`/owner/trainers/${t.id}`}
+                      className="hover:bg-accent/50 flex items-center gap-3 rounded-xl border p-3 transition-colors"
+                    >
+                      <Avatar name={t.fullName} photo={t} className="size-11" />
+                      <span className="grid min-w-0 flex-1 gap-1">
+                        <span className="flex items-center gap-2 font-medium">
+                          <span className="truncate">{t.fullName}</span>
+                          {!t.isActive && <Badge variant="outline">Inactive</Badge>}
+                        </span>
+                        <span className="text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+                          {t.phone && <span>{t.phone}</span>}
+                          <span>
+                            {t._count.clients} client{t._count.clients === 1 ? "" : "s"}
+                          </span>
+                          <span>{t.userId ? "Has login" : "No login"}</span>
+                        </span>
+                        <StarsBadge
+                          avg={ratings.get(t.id)?.avg ?? 0}
+                          count={ratings.get(t.id)?.count ?? 0}
+                        />
+                      </span>
+                      <ChevronRight className="text-muted-foreground size-4 shrink-0" />
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+              <Table className="hidden md:table">
                 <TableHeader>
                   <TableRow>
                     <TableHead>Name</TableHead>
@@ -100,6 +135,7 @@ export default async function TrainersPage() {
                   ))}
                 </TableBody>
               </Table>
+              </>
             )}
           </CardContent>
         </Card>

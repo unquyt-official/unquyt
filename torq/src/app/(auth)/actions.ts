@@ -1,5 +1,6 @@
 "use server";
 
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 
@@ -78,4 +79,73 @@ export async function logout() {
   );
   await clearSession();
   redirect("/login");
+}
+
+// ---------- Forgot / reset password ----------
+
+/** The site's own address, for the link in the reset email. */
+async function siteUrl() {
+  const h = await headers();
+  const host = h.get("x-forwarded-host") ?? h.get("host") ?? "";
+  const proto =
+    h.get("x-forwarded-proto") ??
+    (host.startsWith("localhost") || host.startsWith("127.") ? "http" : "https");
+  return `${proto}://${host}`;
+}
+
+const forgotSchema = z.object({
+  email: z.email("Enter a valid email").trim().toLowerCase(),
+});
+
+/** Emails a reset link. The answer is the same whether or not the email has a login. */
+export async function forgotPassword(
+  _prev: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const parsed = forgotSchema.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) {
+    return { fieldErrors: z.flattenError(parsed.error).fieldErrors };
+  }
+  const res = await api("/v1/auth/forgot-password", {
+    as: "internal",
+    body: { email: parsed.data.email, appUrl: await siteUrl() },
+    timeoutMs: 20_000,
+  });
+  if (!res.ok) return { error: res.error };
+  return {
+    success:
+      "If that email has an UnQuyt login, a reset link is on its way. It works for 1 hour. Check your spam folder too.",
+  };
+}
+
+const resetSchema = z
+  .object({
+    token: z.string().min(10, "This reset link is incomplete."),
+    password: z
+      .string()
+      .min(8, "Password must be at least 8 characters")
+      .max(72),
+    confirm: z.string(),
+  })
+  .refine((d) => d.password === d.confirm, {
+    message: "Passwords don't match",
+    path: ["confirm"],
+  });
+
+export async function resetPassword(
+  _prev: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const parsed = resetSchema.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) {
+    const f = z.flattenError(parsed.error);
+    return { fieldErrors: f.fieldErrors, error: f.formErrors[0] };
+  }
+  const res = await api("/v1/auth/reset-password", {
+    as: "public",
+    body: { token: parsed.data.token, password: parsed.data.password },
+  });
+  if (!res.ok) return { error: res.error, fieldErrors: res.fields };
+  await clearSession();
+  redirect("/login?signedout=1&reset=1");
 }

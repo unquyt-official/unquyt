@@ -2,6 +2,7 @@
 Alerts for the Superadmin (stored in AdminAlert, emailed when email is set up)
 and in-app notifications for gym owners.
 """
+import hashlib
 import html
 import logging
 import os
@@ -62,6 +63,21 @@ def raise_alert(key: str, kind: str, title: str, body: str = "", severity: str =
     if send_email(superadmin_emails(), f"[UnQuyt] {title}", f"{body}{link}"):
         AdminAlert.objects.filter(id=alert.id).update(emailed_at=utcnow())
     return True
+
+
+def report_error(source: str, message: str, where: str = "", detail: str = "") -> bool:
+    """One Superadmin alert (and email) per distinct error per day, however often it happens."""
+    msg = " ".join(message.split())[:300]
+    now = utcnow()
+    day = now.strftime("%Y-%m-%d")
+    # A cap, so a flood of different errors can't bury the inbox (they're still in the logs).
+    if AdminAlert.objects.filter(kind="app_error", created_at__gte=now.replace(hour=0, minute=0, second=0, microsecond=0)).count() >= 50:
+        return False
+    fp = hashlib.sha1(f"{source}|{where}|{msg}".encode()).hexdigest()[:16]
+    body = f"Where: {where or 'unknown'}\nSource: {source}\n\n{msg}"
+    if detail:
+        body += f"\n\n{detail[:1500]}"
+    return raise_alert(f"error:{fp}:{day}", "app_error", f"Error ({source}): {msg[:90]}", body, severity="critical")
 
 
 def notify_owners(gym_id, title: str, body: str, key: str, href: str = "/owner/billing"):

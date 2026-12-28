@@ -25,7 +25,12 @@ import {
   type MealPlanInput,
 } from "@/lib/meal-shared";
 import { cn } from "@/lib/utils";
-import { removeMealPlan, saveMealPlan } from "./meal-actions";
+import {
+  deleteMealTemplate,
+  removeMealPlan,
+  saveMealPlan,
+  saveMealTemplate,
+} from "./meal-actions";
 import { aiMealPlan } from "./ai-actions";
 import { AiDraft } from "./ai-draft";
 
@@ -46,7 +51,10 @@ export function MealPlanEditor({
   diet,
   goals,
   initial,
+  gymTemplates = [],
 }: {
+  /** Templates saved by this gym's trainers. */
+  gymTemplates?: (MealPlanInput & { id: string })[];
   memberId: string;
   memberName: string;
   diet: string | null;
@@ -63,6 +71,16 @@ export function MealPlanEditor({
   const t = totals(items);
 
   const applyTemplate = (key: string) => {
+    if (key.startsWith("gym:")) {
+      const g = gymTemplates.find((x) => x.id === key.slice(4));
+      if (!g) return;
+      if (items.length && !window.confirm(`Replace the current plan with "${g.name}"?`)) return;
+      setItems(g.items);
+      setName(g.name);
+      setNotes(g.notes ?? "");
+      toast.success(`Loaded "${g.name}". Adjust portions, then save.`);
+      return;
+    }
     const tpl = MEAL_TEMPLATES.find((x) => x.key === key);
     if (!tpl) return;
     if (
@@ -117,13 +135,40 @@ export function MealPlanEditor({
     });
   };
 
-  // Templates matching the member's diet first.
-  const templateOptions = [...MEAL_TEMPLATES]
+  const saveTemplate = () =>
+    start(async () => {
+      const r = await saveMealTemplate(memberId, {
+        name: name.trim(),
+        notes: notes.trim() || null,
+        items,
+      });
+      if (r.ok) {
+        toast.success(r.message);
+        router.refresh();
+      } else toast.error(r.error);
+    });
+  const dropTemplate = (id: string, tplName: string) => {
+    if (!window.confirm(`Delete the template "${tplName}"? Plans already sent keep their meals.`)) return;
+    start(async () => {
+      const r = await deleteMealTemplate(memberId, id);
+      if (r.ok) {
+        toast.success(r.message);
+        router.refresh();
+      } else toast.error(r.error);
+    });
+  };
+
+  // Gym's own templates first, then built-ins matching the member's diet.
+  const gymOptions = gymTemplates.map((x) => ({
+    value: `gym:${x.id}`,
+    label: `📁 ${x.name} · ~${totals(x.items).calories} kcal`,
+  }));
+  const templateOptions = [...gymOptions, ...[...MEAL_TEMPLATES]
     .sort((a, b) => Number(b.diet === diet) - Number(a.diet === diet))
     .map((x) => ({
       value: x.key,
       label: `${x.diet === diet ? "⭐ " : ""}${x.name} · ~${totals(templateItems(x.key)).calories} kcal`,
-    }));
+    }))];
 
   return (
     <div className="grid gap-6 pb-24">
@@ -157,6 +202,27 @@ export function MealPlanEditor({
               options={templateOptions}
               onChange={(e) => applyTemplate(e.target.value)}
             />
+            {gymTemplates.length > 0 && (
+              <details className="text-sm">
+                <summary className="text-muted-foreground cursor-pointer">
+                  Manage your gym&apos;s templates ({gymTemplates.length})
+                </summary>
+                <ul className="mt-2 grid gap-1">
+                  {gymTemplates.map((g) => (
+                    <li key={g.id} className="flex items-center justify-between gap-2">
+                      <span className="truncate">{g.name}</span>
+                      <button
+                        type="button"
+                        className="text-destructive text-xs hover:underline"
+                        onClick={() => dropTemplate(g.id, g.name)}
+                      >
+                        Delete
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            )}
           </div>
           <div className="grid gap-1.5 sm:col-span-2">
             <Label htmlFor="meal-notes">Notes for {first} (optional)</Label>
@@ -307,6 +373,14 @@ export function MealPlanEditor({
                 <Trash2 /> Remove
               </Button>
             )}
+            <Button
+              variant="outline"
+              onClick={saveTemplate}
+              disabled={pending || !items.length}
+              title="Save this plan to reuse it for other clients"
+            >
+              Save as template
+            </Button>
             <Button
               size="lg"
               onClick={save}

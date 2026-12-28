@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import type { Prisma } from "@prisma/client";
-import { Plus, Search } from "lucide-react";
+import { Plus, Search, Upload } from "lucide-react";
 
 import { buttonVariants } from "@/components/ui/button-variants";
 import { Card, CardContent } from "@/components/ui/card";
@@ -125,12 +125,20 @@ export default async function MembersPage({
         title="Members"
         description={`${total} member${total === 1 ? "" : "s"}${q || status ? " match your filters" : ""}`}
         actions={
-          <Link
-            href="/owner/members/new"
-            className={buttonVariants({ size: "lg" })}
-          >
-            <Plus /> Add member
-          </Link>
+          <>
+            <Link
+              href="/owner/members/import"
+              className={buttonVariants({ size: "lg", variant: "outline" })}
+            >
+              <Upload /> Import
+            </Link>
+            <Link
+              href="/owner/members/new"
+              className={buttonVariants({ size: "lg" })}
+            >
+              <Plus /> Add member
+            </Link>
+          </>
         }
       />
 
