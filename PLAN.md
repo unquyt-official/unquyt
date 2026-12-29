@@ -1,13 +1,13 @@
-# Torq — Product & Build Plan
+# UnQuyt — Product & Build Plan
 
-> **Torq**: a white-label platform for independent (non-franchise) gyms.
+> **UnQuyt**: a white-label platform for independent (non-franchise) gyms.
 > One platform, many gyms. Each gym gets its own branded portal. Owners, trainers and members each have their own login.
 
 ---
 
 ## 1. The idea in one line
 
-Independent gyms run on WhatsApp, paper registers and Excel. Torq gives them **member management, attendance, fees, and AI-generated workout and meal plans** in one website, for a low monthly fee.
+Independent gyms run on WhatsApp, paper registers and Excel. UnQuyt gives them **member management, attendance, fees, and AI-generated workout and meal plans** in one website, for a low monthly fee.
 
 ## 2. Who uses it (roles)
 
@@ -101,7 +101,7 @@ Extra: one-time setup fee; 14-day free trial; first 10 local gyms at a discount 
 ```
 Entrepreneur/
 ├── PLAN.md
-└── torq/
+└── unquyt/
     ├── prisma/schema.prisma
     ├── src/app/(auth)/        login, signup
     ├── src/app/(owner)/       owner dashboard, members, fees
@@ -113,4 +113,4 @@ Entrepreneur/
 
 ---
 
-*Status: Phases 0–7 complete. Phase 10 is built: a Django API (torq/api) now handles logins, signup checks, limits, AI, billing, Superadmin and alerts; the gym features (members, plans, fees...) still run in Next.js and move to the API next. Phases 8 and 9 are built: installable app, gym branding, deploy setup (torq/DEPLOY.md), Torq plans (Starter ₹999 / Pro ₹1,999 / Elite ₹3,499, 14-day trial), Razorpay subscription billing, plan limits, gym-to-gym referrals, a one-click demo gym, an /admin page and landing-page pricing. Still needed from you: Vercel and Razorpay accounts, then the pilot gym and the first paying gyms. AI Coach needs GEMINI_API_KEY in the API.*
+*Status: Phases 0–7 complete. Phase 10 is built: a Django API (unquyt/api) now handles logins, signup checks, limits, AI, billing, Superadmin and alerts; the gym features (members, plans, fees...) still run in Next.js and move to the API next. Phases 8 and 9 are built: installable app, gym branding, deploy setup (unquyt/DEPLOY.md), UnQuyt plans (Starter ₹999 / Pro ₹1,999 / Elite ₹3,499, 14-day trial), Razorpay subscription billing, plan limits, gym-to-gym referrals, a one-click demo gym, an /admin page and landing-page pricing. Still needed from you: Vercel and Razorpay accounts, then the pilot gym and the first paying gyms. AI Coach needs GEMINI_API_KEY in the API.*
